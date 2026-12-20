@@ -1,0 +1,1084 @@
+Chapter 5
+
+          Experimental Results and Comparison
+
+5.1    Experimental Hardware and Software Environment
+
+(1) Hardware and software environment for the experiments. The models in this thesis
+    were trained on a workstation equipped with an NVIDIA GeForce RTX 4090 graphics
+    card (24 GB VRAM), an Intel Core i9 series processor, and 32 GB of system memory.
+    In terms of software, the deep learning framework was PyTorch 2.5.1 with CUDA 12.1.
+
+(2) Deployment and connectivity environment. For practical deployment, the inference
+    system of this thesis runs on an ASUS NUC 15 Pro edge computing device with the
+    Windows operating system. To connect to the sonar, the system uses Scrcpy (version
+    3.3.4) as the screen capture and control tool and connects, via ADB over Wi-Fi, to the
+    dedicated Wi-Fi router of the sonar device for subsequent image processing and recog-
+    nition.
+
+
+5.2    Datasets
+
+(1) The UIEB dataset. The image restoration model in this thesis is trained and evaluated
+    on the UIEB (Underwater Image Enhancement Benchmark) dataset. UIEB contains 890
+    pairs of real underwater images, each consisting of a distorted raw underwater image and
+    a clear reference image. The reference image was selected by multiple evaluators from
+    the outputs of various image enhancement algorithms as the one with the best subjective
+    visual quality. The images in this dataset come from diverse geographic locations, water
+    conditions, and scene types (e.g., coral reefs, sandy bottoms, rocky reefs, and open wa-
+    ter), giving the dataset considerable diversity; it is currently the most widely used dataset
+    in underwater image processing.
+
+(2) Data splitting and preprocessing. For data allocation, a fixed random seed (seed = 42)
+    was used to split the 890 pairs at a ratio of 8:2 into 712 training pairs and 178 test pairs;
+    the 712 training pairs were further split at a ratio of 8:2 into a training set of 570 images
+    and a validation set of 142 images. For the final quantitative evaluation, in consideration
+    of the representativeness of the metric results, model inference was performed on the 178
+    test images of UIEB and the mean of each metric was computed, ensuring the fairness
+
+
+                                               45
+      and completeness of the comparison.
+
+     Regarding input resolution, experiments were conducted at two resolutions, 112 × 112
+and 256 × 256, to evaluate the effect of spatial resolution on restoration quality. All compar-
+ison methods were run using their official open-source code, with inference performed on
+the same dataset to ensure a consistent comparison environment.
+
+
+5.3     Evaluation Metrics
+
+To evaluate underwater image restoration quality comprehensively and objectively, this the-
+sis adopts eight quantitative metrics that compare methods from several perspectives, in-
+cluding pixel-level fidelity, structural similarity, underwater-specific characteristics, natural
+scene statistics, and deep-learning-based perception. These metrics fall into two categories:
+full-reference metrics and no-reference metrics.
+
+
+5.3.1    Full-Reference Metrics
+
+(1) PSNR (peak signal-to-noise ratio). PSNR measures the difference between images
+    through the mean squared error over all pixels, as shown in Eq. (44):
+                                                                        !
+                                                           2552
+                                 PSNR = 10 · log10                                            (44)
+                                                             ˆ Iref
+                                                                    
+                                                         MSE I,
+
+      where 255 is the maximum pixel value representable in an 8-bit image format, MSE is
+      the mean squared error function, Iˆ is the image generated or restored by the model, and
+      Iref is the ground-truth reference image used as the basis for comparison.
+      A higher value indicates a smaller pixel difference between the two images. However,
+      because PSNR is computed mainly from absolute pixel errors, it represents human sub-
+      jective visual perception only to a limited extent; images with the same PSNR may still
+      differ noticeably in visual quality when actually viewed.
+
+(2) SSIM (structural similarity index measure). SSIM evaluates visual similarity along
+    three dimensions: luminance, contrast, and structure, as shown in Eq. (45):
+
+                             SSIM(x, y) = [l(x, y)]α · [c(x, y)]β · [s(x, y)]γ                (45)
+
+      where x and y are the predicted image to be evaluated and the ground-truth reference
+      image, respectively; l(x, y), c(x, y), and s(x, y) are the luminance, contrast, and structure
+      comparison functions; and α, β , and γ are weighting parameters that adjust the relative
+
+
+
+                                                 46
+    importance of the three dimensions. The value lies in [−1, 1], and the closer it is to 1,
+    the more similar the structures of the two images.
+
+(3) LPIPS (learned perceptual image patch similarity). LPIPS [28] uses a deep network
+    to extract features and compares the visual difference between two images in feature
+    space. A lower value indicates that the two images are closer in terms of human visual
+    perception.
+
+(4) FID (Fréchet inception distance). FID [29] measures the distance between the deep
+    feature distributions of the generated images and the ground truth. A lower value in-
+    dicates that the feature distribution of the restored images is closer to that of real high-
+    quality underwater images.
+
+
+5.3.2     No-Reference Metrics
+
+No-reference metrics do not require a ground truth; they assess quality directly from the
+characteristics of a single image. This thesis divides them into the following two groups.
+
+
+5.3.2.1    Underwater-Specific Metrics
+
+(1) UIQM (underwater image quality measure). UIQM [30] is a linear combination of
+    three sub-metrics, as shown in Eq. (46):
+
+                         UIQM = c1 · UICM + c2 · UISM + c3 · UIConM                        (46)
+
+    where UICM measures colorfulness and saturation, UISM measures edge sharpness,
+    UIConM measures local contrast, and the coefficients are c1 = 0.0282, c2 = 0.2953, and
+    c3 = 3.5753.
+
+(2) UCIQE (underwater color image quality evaluation). UCIQE [31] uses a linear
+    combination of chroma, saturation, and contrast as its evaluation criterion, as shown
+    in Eq. (47):
+                           UCIQE = c1 · σc + c2 · conl + c3 · µs                      (47)
+
+    with coefficients c1 = 0.4680, c2 = 0.2745, and c3 = 0.2576.
+
+     Higher UIQM and UCIQE values indicate better overall underwater visual quality.
+
+
+5.3.2.2    Edge Sharpness and Color Richness Metrics
+
+(1) Average gradient (AG) measures the sharpness of image edges and the strength of de-
+    tails.
+
+                                              47
+(2) Information entropy (IE) evaluates the richness of the colors contained in the image.
+
+    For both metrics, higher values indicate clearer and richer details and textures in the
+image.
+
+
+5.4   Architectural Variants of the Proposed Algorithm
+
+Starting from the base architecture, the proposed DWD algorithm progressively adds vision-
+oriented loss functions and training stabilization mechanisms. To evaluate objectively the
+actual contribution of each added module to the final restoration quality, and to avoid in-
+terpretive difficulties caused by interactions among modules, this section designs a series
+of incremental ablation experiments that quantitatively verify the necessity of each design
+decision. The module configuration of each experimental version is listed in Table 5-1.
+
+               Table 5-1: Module configuration of each ablation experiment
+
+                                                                                 (c)
+                                                   (a)          (b)
+        Module                                                               + training
+                                                 Baseline + visual losses
+                                                                            stabilization
+        Base architecture
+          Two-stage training                        ✓            ✓               ✓
+          Depth guidance                            ✓            ✓               ✓
+          EMA model averaging                       ✓            ✓               ✓
+          R-channel post-processing correction      ✓            ✓               ✓
+          Perceptual + gradient + color losses      ✓            ✓               ✓
+        Visual-perception-oriented losses
+          Saturation loss                           ✗            ✓               ✓
+          Contrast loss                             ✗            ✓               ✓
+        Training stabilization mechanisms
+          Min-SNR gradient weighting                ✗            ✗               ✓
+          CFG unconditional-path gradient
+                                                    ✗            ✗               ✓
+             optimization
+          Laplacian kernel                          ✗            ✗               ✓
+
+
+     According to the functional attributes of the modules, the complete model is decom-
+posed into three incremental experiments. Experiment (a) serves as the baseline and con-
+tains the main architecture, including the ViT-based dynamic wavelets, the diffusion model,
+depth guidance, and the basic loss functions. Experiment (b) adds the saturation and contrast
+losses to (a) to verify the effect of vision-oriented loss functions on color richness. Exper-
+iment (c) is the complete model finally proposed in this thesis; it further adds Min-SNR
+gradient weighting, gradient optimization of the CFG unconditional path, and a more pre-
+cise Laplacian kernel to resolve the unstable training of the model at higher CFG guidance
+scales.
+
+                                             48
+     The three experiments follow the “single-variable principle”: each experiment adds
+only modules with similar functions, so that changes in the metrics can be attributed clearly
+to the newly added functions rather than to the mixed effect of several modifications. In ad-
+dition, because the architecture in this thesis features an adjustable CFG guidance scale, the
+experiments are compared under two settings, CFG = 1.0 (fidelity first) and CFG = 2.0 (vi-
+sual perception first), to present the benefits of each module in different application scenarios
+comprehensively. The larger the CFG value, the more vivid the brightness, color saturation,
+and details of the generated images, but the lower the corresponding PSNR and SSIM values;
+CFG = 1.0 makes the output closest to the ground truth.
+
+
+5.5    Ablation Results
+
+To quantify the contributions of the modules added in experiments (b) and (c), Table 5-2
+compares the metrics of the three experiments at a resolution of 112 × 112 under CFG = 1.0
+(fidelity) and CFG = 2.0 (visual perception).
+     Under CFG = 1.0, experiment (c) achieves the best PSNR among experiments (a), (b),
+and (c) (22.50 vs. 22.37 vs. 24.35 dB), although the differences are small, indicating that
+with the same base architecture, the additional loss functions have a limited effect on fi-
+delity at low CFG. However, the UIQM of experiment (c) rises from 0.83 to 0.89, showing
+that experiment (c) brings a slight improvement in visual perception even at a conservative
+guidance scale.
+     Under CFG = 2.0, the advantage of experiment (c) becomes more pronounced. Com-
+pared with experiment (a), experiment (c) improves PSNR by 2.94 dB (20.09 → 23.03),
+improves SSIM by 0.047 (0.8620 → 0.9087), reduces LPIPS by 0.0373 (0.1321 → 0.0948),
+and reduces FID by 4.98. These improvements clearly show that the corrections made in
+experiment (c) to the Min-SNR gradient weighting and the CFG unconditional path take full
+effect mainly at higher guidance scales, consistent with theoretical expectations: the gradient
+noise introduced by CFG dropout is amplified more readily as the guidance scale increases,
+and after the correction the model converges more stably.
+     The improvements of experiment (b) over experiment (a) are concentrated in PSNR and
+LPIPS at CFG = 2.0 and 2.5 (an increase of 0.43 dB and a decrease of 0.013, respectively).
+The effect of the saturation and contrast losses on UCIQE increases noticeably at high CFG,
+whereas at CFG = 1.0 experiment (b) performs similarly to experiment (a), which agrees
+with the expectation that “vision-oriented losses take full effect only under strong guidance.”
+      Experiment (c) introduces three training-mechanism corrections simultaneously rela-
+tive to experiment (b). This thesis regards them as a single, integrated improvement to train-
+ing stability and therefore evaluates their combined contribution rather than separating the
+
+
+                                               49
+marginal benefit of each.
+
+   Table 5-2: Ablation comparison of the algorithm (112 × 112; ★ marks the best value)
+
+   Experiment     PSNR↑      SSIM↑     LPIPS↓      FID↓    UIQM↑ UCIQE↑           AG↑     IE↑
+   CFG = 1.0
+   (a)        22.5014 0.9007 0.0952 19.44                   0.8274    27.36        9.92   7.34
+   (b)        22.3667 0.8987 0.0983 19.75                   0.8695    27.43        9.95   7.34
+   (c)       24.3549 ★ 0.9231 ★ 0.0757 ★ 17.54 ★            0.8934    27.77       10.52   7.41
+   CFG = 2.0
+   (a)            20.0868    0.8620    0.1321     25.84     1.7543    31.93 ★   14.39 ★ 7.71 ★
+   (b)            20.5177    0.8708    0.1187     24.17    1.7904 ★    31.56     14.28 7.69
+   (c)            23.0287    0.9087    0.0948     20.86      1.349     30.30     12.64 7.60
+
+
+
+
+5.6   Effect of the CFG Guidance Scale on Restoration Results
+
+Taking the results of experiment (a) at 112 × 112 as an example, Table 5-3 shows how differ-
+ent CFG guidance scales affect each metric. The table shows that the CFG parameter forms
+a clear trade-off curve between “pixel fidelity” and “visual perception.” As CFG increases
+from 1.0 to 2.0, PSNR falls from 22.50 dB to 20.09 dB (a drop of 2.41 dB) and SSIM falls
+from 0.9007 to 0.8620, whereas UIQM rises from 0.83 to 1.75, UCIQE rises from 27.36 to
+31.93, and the AG sharpness rises from 9.92 to 14.39, an increase of 45%. When CFG is
+increased further to 2.5, the metrics saturate and the improvements shrink markedly.
+     These observations show that the proposed architecture is a controllable image restora-
+tion model. Users can choose the CFG parameter flexibly according to their application: a
+lower CFG value when high fidelity is needed (e.g., for objective image quality assessment),
+and a higher CFG value when visual appeal and color richness matter (e.g., for image display
+or as preprocessing for downstream analysis).
+
+  Table 5-3: Metrics of experiment (a) (112 × 112) under different CFG guidance scales
+
+           CFG PSNR↑ SSIM↑ LPIPS↓ FID↓ UIQM↑ UCIQE↑ AG↑                            IE↑
+            1.0    22.5014   0.9007   0.0952    19.44   0.8274   27.36     9.92    7.34
+            1.5    21.3901   0.8872   0.1080    22.54   1.7060   31.59    13.61    7.67
+            2.0    20.0868   0.8620   0.1321    25.84   1.7543   31.93    14.39    7.70
+            2.5    19.9293   0.8576   0.1355    26.62   1.6310   31.61    14.52    7.69
+
+
+
+
+                                                50
+5.7   Comparison with Existing Underwater Image Restoration
+      Methods
+
+Tables 5-4 and 5-5 present complete metric comparisons at 112 × 112 and 256 × 256, respec-
+tively, between the three experimental variants of the proposed algorithm (under the most
+representative settings, CFG = 1.0 and CFG = 2.0) and six existing methods: WaterNet [8],
+Semi-UIR [32], DiffWater [33], FUnIE-GAN [34], Shallow-UWnet [35], and UIE-WD [9].
+All of them were run with their official open-source code on the same dataset.
+     Table 5-4 shows that at 112 × 112, experiment (c) of this thesis (CFG = 1.0) performs
+best in PSNR (24.35 dB), SSIM (0.923), and LPIPS (0.0757), demonstrating outstanding
+restoration capability.
+      Among the no-reference metrics, UIE-WD has the highest UIQM (2.43), but its PSNR
+is only 12.40 dB and its FID is as high as 68.13. Moreover, the visual comparisons in
+Tables 5-6 to 5-8 clearly show a severe overall red distortion in its output images, indicating
+that its inflated UIQM score is caused by the color cast rather than by a genuine improvement
+in image quality. This observation reveals the limitation of relying on a single no-reference
+metric and supports the importance of using full-reference metrics as well.
+    Experiment (c) of this thesis (CFG = 2.0) reaches a UIQM of 1.349, a UCIQE of 30.30,
+and an AG of 12.64 while maintaining a PSNR of 23.03 dB, an SSIM of 0.908, and an
+LPIPS of 0.0948, achieving the best balance between full-reference and no-reference metrics
+among all methods. Compared with methods such as FUnIE-GAN and Shallow-UWnet, the
+proposed method is superior on all major metrics.
+Table 5-4: Complete metric comparison at 112 × 112 (★ marks the best value of each metric)
+
+   Method             PSNR↑ SSIM↑ LPIPS↓            FID↓     UIQM↑ UCIQE↑      AG↑     IE↑
+   WaterNet            23.61   0.899    0.0945     16.79 ★   0.7239   27.75    9.32    7.31
+   Semi-UIR            20.79   0.887    0.1261      23.94    0.9862   26.55     9.97   7.33
+   DiffWater           20.09   0.889    0.1277      22.30    1.0307   27.90    10.31   7.40
+   FUnIE-GAN           18.16   0.774    0.2246      41.31    0.7225   25.96     8.22   7.10
+   Shallow-UWnet       17.73   0.780    0.2218      41.11    0.5857   21.99     7.02   6.87
+   UIE-WD              12.40   0.598    0.3391      68.13    2.43 ★   26.23    9.95    6.91
+   Ours (a), CFG = 1 22.50 0.900 0.0952            19.44     0.8274    27.36   9.92    7.34
+   Ours (b), CFG = 1 22.37 0.898 0.0983            19.75     0.8695    27.43   9.95    7.34
+   Ours (c), CFG = 1 24.35 ★ 0.923 ★ 0.0757 ★      17.54     0.8934    27.77   10.52 7.41
+   Ours (a), CFG = 2 20.09 0.862 0.1321            25.84     1.7543   31.93 ★ 14.39 ★ 7.71 ★
+   Ours (b), CFG = 2 20.52 0.870 0.1187            24.17     1.7904    31.56   14.28 7.69
+   Ours (c), CFG = 2 23.03 0.908 0.0948            20.86      1.349    30.30   12.64 7.60
+
+
+    Table 5-5 shows that at 256 × 256, experiment (c) of this thesis is slightly lower than
+WaterNet in PSNR and SSIM, but experiment (a) still leads in no-reference metrics such as
+UCIQE and AG, indicating that the proposed architecture has advantages in color restoration
+
+                                              51
+and detail enhancement.
+
+Table 5-5: Complete metric comparison at 256 × 256 (★ marks the best value of each metric)
+
+  Method                PSNR↑ SSIM↑ LPIPS↓          FID↓    UIQM↑ UCIQE↑       AG↑      IE↑
+  WaterNet              23.30 ★ 0.891 ★ 0.1174 ★ 13.94 ★    0.6298    28.31     7.79    7.35
+  Semi-UIR               20.63 0.885 0.1512 18.39           0.8548    27.05     8.29    7.37
+  DiffWater              19.93 0.874 0.1506 17.46           0.9218    28.39     8.38    7.44
+  FUnIE-GAN              17.82 0.737 0.3039 34.41           0.5613    26.38     6.83    7.15
+  Shallow-UWnet          17.27 0.713 0.3670 45.30           0.4185    22.12     4.51    6.88
+  UIE-WD                 12.35 0.625 0.3649 56.36           2.14 ★    27.10     8.37    6.95
+  Ours (a), CFG = 1.0    21.62   0.862    0.1587    19.43   0.7058    27.69    7.27   7.38
+  Ours (b), CFG = 1.0    21.53   0.859    0.1648    19.97   0.7393    27.76    7.26   7.37
+  Ours (c), CFG = 1.0    23.24   0.885    0.1381    17.56   0.7531    28.01    7.61   7.44
+  Ours (a), CFG = 2.0    19.48   0.832    0.2161    25.35   1.5905   32.32 ★ 10.31 ★ 7.74 ★
+  Ours (b), CFG = 2.0    19.84   0.834    0.2091    24.64   1.6356    31.98   10.22 7.72
+  Ours (c), CFG = 2.0    22.04   0.871    0.1623    20.31   1.2963    30.67    9.32   7.64
+
+
+
+
+5.8    Visual Comparison
+
+Tables 5-6, 5-7, and 5-8 present visual comparisons for three representative test images. Each
+table shows the source image and the ground truth, followed by the outputs of WaterNet,
+Semi-UIR, DiffWater, FUnIE-GAN, Shallow-UWnet, and UIE-WD, and then the outputs of
+experiments (a), (b), and (c) of this thesis under four CFG settings from 1.0 to 2.5.
+      The visual results reveal the following points.
+
+(1) Although UIE-WD obtains the highest UIQM score, its output shows an obvious overall
+    red cast and distorted object colors, so the inflated metric value does not agree with
+    human visual perception.
+
+(2) WaterNet has the highest pixel fidelity, but its images are generally dark and insuffi-
+    ciently saturated, and its restoration is limited in dimly lit scenes.
+
+(3) The variants of this thesis (especially with CFG between 1.5 and 2.0) achieve the most
+    balanced performance in brightness enhancement, color restoration, and detail clarity.
+    The natural tones of underwater scenes (blue-green) are effectively preserved, and fine
+    textures such as fish bodies and coral reefs remain clearly distinguishable, giving a visual
+    impression superior to all comparison methods.
+
+(4) As CFG increases from 1.0 to 2.0, the color saturation and light–dark contrast of the
+    output images increase progressively, approaching the visual style of the ground truth;
+    at CFG = 2.5 the enhancement has saturated and differs little from CFG = 2.0.
+
+
+                                               52
+  Table 5-6: Inference results of each algorithm on UIEB test image 55_img
+
+
+
+
+Source image          Ground truth           WaterNet             Semi-UIR
+
+
+
+
+ DiffWater           FUnIE-GAN            Shallow-UWnet           UIE-WD
+
+
+
+
+(a) CFG = 1.0        (a) CFG = 1.5         (a) CFG = 2.0        (a) CFG = 2.5
+
+
+
+
+(b) CFG = 1.0        (b) CFG = 1.5         (b) CFG = 2.0        (b) CFG = 2.5
+
+
+
+
+(c) CFG = 1.0        (c) CFG = 1.5         (c) CFG = 2.0        (c) CFG = 2.5
+
+
+
+
+                                     53
+  Table 5-7: Inference results of each algorithm on UIEB test image 97_img
+
+
+
+
+Source image          Ground truth           WaterNet             Semi-UIR
+
+
+
+
+ DiffWater           FUnIE-GAN            Shallow-UWnet           UIE-WD
+
+
+
+
+(a) CFG = 1.0        (a) CFG = 1.5         (a) CFG = 2.0        (a) CFG = 2.5
+
+
+
+
+(b) CFG = 1.0        (b) CFG = 1.5         (b) CFG = 2.0        (b) CFG = 2.5
+
+
+
+
+(c) CFG = 1.0        (c) CFG = 1.5         (c) CFG = 2.0        (c) CFG = 2.5
+
+
+
+
+                                     54
+ Table 5-8: Inference results of each algorithm on UIEB test image 166_img
+
+
+
+
+Source image         Ground truth           WaterNet             Semi-UIR
+
+
+
+
+ DiffWater           FUnIE-GAN            Shallow-UWnet          UIE-WD
+
+
+
+
+(a) CFG = 1.0        (a) CFG = 1.5        (a) CFG = 2.0        (a) CFG = 2.5
+
+
+
+
+(b) CFG = 1.0        (b) CFG = 1.5        (b) CFG = 2.0        (b) CFG = 2.5
+
+
+
+
+(c) CFG = 1.0        (c) CFG = 1.5        (c) CFG = 2.0        (c) CFG = 2.5
+
+
+
+
+                                     55
+5.9     Field Validation in Penghu Net-Cage Aquaculture Using a Custom
+        Dataset
+
+The quantitative experiments in the preceding sections were all based on the UIEB dataset.
+However, UIEB images come mainly from marine coral reefs and open water, and their
+distribution differs markedly from the actual water conditions of net-cage farms in Taiwan
+(organic suspended particles from artificial feeding, higher turbidity, and interference from
+artificial light sources). To verify the applicability of the system at real aquaculture sites,
+underwater images were captured on site at a golden pompano net-cage farm in the waters of
+Penghu, and a custom dataset was used to evaluate the restoration performance of different
+training combinations on real aquaculture underwater images.
+
+
+5.9.1   Description of the Custom Dataset
+
+(1) Real field images for inference. Underwater images captured at the Penghu net-cage
+    farm on May 6, 2026, shown in Figures 5-1 and 5-2, were used as inference data. These
+    are raw underwater images without any manual enhancement.
+
+(2) Custom synthetic datasets: golden pompano with blue and green color casts. Al-
+    though UIEB is highly diverse, its training samples lack images of golden pompano,
+    which is commonly farmed in Taiwanese net cages, and the distribution of water-induced
+    distortion types does not necessarily match that of the field site. Therefore, nine clear im-
+    ages of golden pompano taken above water were used as ground truth, and two synthetic
+    distortion datasets were generated automatically by a program to increase the diversity
+    of the training data.
+
+
+
+
+Figure 5-1: Left ZED 2i image of the                Figure 5-2: Right ZED 2i image of the
+Penghu net-cage farm, May 6, 2026                   Penghu net-cage farm, May 6, 2026
+
+     Blue-cast dataset. For each of the nine original images, 200 blue-shift filters of random
+strength were applied to simulate the optical distortion of deep water, in which red light
+attenuates rapidly and the image as a whole turns blue, producing 1,800 distorted image
+pairs in total, as illustrated in Figure 5-3.
+
+                                               56
+Figure 5-3: Blue-cast synthesis. Left: clear        Figure 5-4: Green-cast synthesis. Left: clear
+image taken above water; right: image after         image taken above water; right: image after
+applying a blue filter                              applying a green filter
+
+
+      Green-cast dataset. For each of the nine original images, 200 green-shift filters of
+random strength were applied to simulate the overall green cast of images in shallow water
+or plankton-rich culture environments, producing 1,800 distorted image pairs in total, as
+illustrated in Figure 5-4.
+     The strength of each filter was determined randomly to ensure a diverse distribution
+of synthetic distortions and to prevent the model from overfitting to a particular color-cast
+strength.
+
+
+5.9.2   Design of the Training Data Combinations
+
+To evaluate systematically how the custom synthetic datasets affect applicability to the local
+site, four training data combinations were designed and compared in the form of an ablation
+study, as listed in Table 5-9.
+
+                       Table 5-9: The four training data combinations
+
+   Combination      Training data sources                     Total training samples
+   Combination A    UIEB                                      890 pairs
+   Combination B    UIEB + blue-cast dataset                  890 + 1,800 = 2,690 pairs
+   Combination C    UIEB + green-cast dataset                 890 + 1,800 = 2,690 pairs
+   Combination D    UIEB + blue-cast + green-cast datasets    890 + 1,800 + 1,800 = 4,490 pairs
+
+
+      All four combinations were trained with the same model architecture and the same train-
+ing hyperparameters, and CFG = 2.0 was used uniformly at inference to ensure a consistent
+comparison environment. Because none of the real field images used for inference has a
+corresponding reference image (ground truth), this section uses purely subjective visual as-
+sessment as the basis for comparison, focusing on the naturalness of color restoration, the
+clarity of fish contours, and the presence of visual defects such as color-cast artifacts.
+
+
+
+
+                                               57
+5.9.3   Inference Results and Visual Analysis
+
+Figures 5-5 to 5-8 present the inference results for culture cage D4 at the Penghu farm under
+the four training combinations. The visual comparison reveals the following patterns.
+
+(1) Combination A. In D4, the restored images are dark overall, the contrast between the
+    silvery-white scales of the golden pompano and the blue-green water improves only
+    slightly, and parts of the fish contours remain blurred. The UIEB dataset lacks the spe-
+    cific visual characteristics of golden pompano, and its training distribution differs from
+    the optical distortion pattern of the Penghu farm, so the model’s color restoration capa-
+    bility at the local site is weak.
+
+(2) Combination B. In D4, where the scene tone is bluish, there is some local improvement
+    and the blue cast is corrected to a certain extent, but the effect is limited in greenish
+    scenes, and slight tonal imbalance appears in some images.
+
+(3) Combination C. This combination produces the most natural color restoration in all
+    D4 scenes: the fish contours are clear, the silvery-white scales are restored to a tone
+    close to their real appearance, the blue-green cast of the water background is effectively
+    corrected, and no obvious color artifacts appear. The underwater image distortion at the
+    Penghu farm is dominated by a green shift, and adding the green-cast synthetic dataset
+    allows the model to learn a restoration mapping closer to the local distortion pattern,
+    markedly improving its applicability.
+
+(4) Combination D. The overall performance is similar to that of combination B, with slight
+    differences in the naturalness of color restoration; in some scenes it is hard to distinguish
+    clearly from combination C.
+
+     Overall, in the visual assessment of the four scenes, combination C provides the most
+natural and stable color restoration in the inference results for the local Penghu net-cage site.
+This shows that targeted data augmentation for the dominant distortion type of the local site
+(green shift) effectively improves the model’s performance at the actual deployment site.
+This result is also consistent with the SAM 2 segmentation validation in Section 5.9.4.
+
+
+5.9.4   SAM 2 Segmentation Quality as an Indirect Evaluation
+
+In addition to subjective visual assessment, this thesis further uses the segmentation quality
+of SAM 2 as an indirect objective evaluation. During left–right matching for fork length
+computation, the SAM 2 segmentation results are fed to SuperGlue as input features to assist
+matching. For real-time inference, the experiments use SAM 2-Tiny, the model with the
+fewest parameters and the fastest inference. The segmentation accuracy of SAM 2-Tiny is
+
+                                               58
+Figure 5-5: Inference results of the model trained with combination A for culture cage D4
+
+
+
+
+Figure 5-6: Inference results of the model trained with combination B for culture cage D4
+
+
+
+
+Figure 5-7: Inference results of the model trained with combination C for culture cage D4
+
+
+
+
+Figure 5-8: Inference results of the model trained with combination D for culture cage D4
+
+
+
+
+                                           59
+highly sensitive to the color restoration quality and edge sharpness of the input image: if
+the color cast of the restored image has not been corrected effectively and the fish contours
+are blurred, SAM 2-Tiny will struggle to delineate the complete mask of the fish body. The
+quality of the SAM 2 segmentation masks can therefore serve as a reference indicator that
+indirectly quantifies restoration performance.
+     SAM 2-Tiny segmentation was performed on the inference results of all four training
+combinations, and the completeness and edge accuracy of the masks were assessed visually,
+as shown in Figures 5-9 to 5-14. The results show that UIEB + green cast (combination C)
+consistently produces the most complete masks with the sharpest edges in every scene, with
+the clearest boundary between the fish and the water background. The masks of combina-
+tions A, B, and D show fragmented edges or missing regions in some scenes, whereas the
+segmentation of combination C is comparatively more accurate and smoother.
+     Using the manual annotation as ground truth, the images produced by each model were
+fed to SAM 2-Tiny with bounding boxes as prompts, and the resulting masks were compared
+with the ground truth by computing the intersection over union (IoU), defined in Eq. (48).
+The results are listed in Table 5-10.
+
+                                                |A ∩ B|
+                                        IoU =                                              (48)
+                                                |A ∪ B|
+
+where A is the merged mask under evaluation and B is the merged reference mask.
+
+Table 5-10: SAM 2-Tiny segmentation IoU at the Penghu site for the four training data
+combinations
+
+             Combination     Original image        A       B         C        D
+             IoU                 77.8%          82.2%     80.9% 85.3%       79.2%
+
+
+     This result is consistent with the conclusion of the visual assessment, further confirming
+the effectiveness of the UIEB + green-cast combination at the local aquaculture site. It also
+validates the rationale of the architecture proposed in this thesis, in which “image restoration
+serves as a preprocessing step for computer vision”: better restoration quality improves the
+accuracy of the segmentation task.
+
+
+5.9.5   Verifying the Effect of Image Restoration on Segmentation via FastSAM
+        Detection Counts
+
+To further quantify the practical benefit of image restoration for recognition and instance
+segmentation, a comparative segmentation and detection experiment was conducted on the
+DUO dataset. FastSAM was used as the evaluation tool to compare the number of detected
+objects in raw underwater images and in DWD-restored images under different confidence
+
+
+                                              60
+     Figure 5-9: Manual annotation             Figure 5-10: Segmentation of the original
+                                               image
+
+
+
+
+Figure 5-11: Segmentation with combina-        Figure 5-12: Segmentation with combina-
+tion A                                         tion B
+
+
+
+
+Figure 5-13: Segmentation with combina-        Figure 5-14: Segmentation with combina-
+tion C                                         tion D
+
+
+
+
+                                          61
+thresholds.
+     The images before and after restoration are shown in Figures 5-15 and 5-16. Mean
+average precision (mAP) was also adopted as an evaluation metric, with mAP50 and mAP50-
+95 used to quantify how much image restoration improves the overall detection accuracy of
+the model.
+
+
+
+
+Figure 5-15: DUO image before restoration          Figure 5-16: DUO image after restoration
+
+
+
+5.9.5.1   Experimental Setup
+
+The DUO dataset contains 1,111 underwater test images covering diverse underwater scenes.
+FastSAM segmentation was run on each image for both the original-image group and the
+restored-image group, with nine confidence thresholds from 0.1 to 0.9. Because FastSAM
+is a general-purpose object segmentation foundation model, the evaluation was performed
+in a zero-shot manner: no distinction was made among specific biological species, and all
+detected objects and ground-truth objects were treated as a single class (class-agnostic). This
+design excludes the influence of class prior knowledge on the results and evaluates only
+whether improved image quality enhances the model’s perception and localization of visual
+structures, rather than the correctness of semantic classification.
+
+
+5.9.5.2   Analysis of Detection Counts
+
+As shown in Table 5-11, at low confidence thresholds (0.1 to 0.5), the average number of
+detections in the original images is generally higher than in the restored images, with the
+largest gap (about 22.1%) at a threshold of 0.1. However, when the threshold is raised to
+0.6 or above, the number of detections in the restored images begins to exceed that in the
+original images, with a relative increase of +52.0% at a threshold of 0.9. The segmentation
+results of the model are shown in Figures 5-17 to 5-24.
+     Because raw underwater images are often affected by scattering and color casts, low-
+contrast, blurred edges and textures are common in them. The observations show that at
+lower confidence thresholds the original images yield more segmentation results. This is pre-
+sumably because FastSAM misinterprets such blurred structures and more readily identifies
+
+                                              62
+Figure 5-17: FastSAM segmentation before        Figure 5-18: FastSAM segmentation after
+restoration (example 1)                         restoration (example 1)
+
+
+
+
+Figure 5-19: FastSAM segmentation before        Figure 5-20: FastSAM segmentation after
+restoration (example 2)                         restoration (example 2)
+
+
+
+
+Figure 5-21: FastSAM segmentation before        Figure 5-22: FastSAM segmentation after
+restoration (example 3)                         restoration (example 3)
+
+
+
+
+Figure 5-23: FastSAM segmentation before        Figure 5-24: FastSAM segmentation after
+restoration (example 4)                         restoration (example 4)
+
+
+
+
+                                           63
+Table 5-11: Average number of FastSAM detections on the DUO dataset under different
+confidence thresholds
+
+                           Avg. detections, Avg. detections,
+             Threshold                                       Relative change
+                           original images restored images
+                0.1             22.05              17.18            −22.1%
+                0.2             14.50              12.30            −15.1%
+                0.3             10.60               9.59            −9.5%
+                0.4              8.07               7.61            −5.7%
+                0.5              6.14               6.00            −2.2%
+                0.6              4.50               4.67            +3.8%
+                0.7              3.01               3.42            +13.5%
+                0.8              1.80               2.23            +23.5%
+                0.9              0.60               0.91            +52.0%
+
+
+non-target regions—background noise, seabed textures, or variations in light and shadow—
+as potential objects. The higher detection counts of the original images at low confidence
+thresholds may therefore reflect interference of image noise with the model’s feature extrac-
+tion.
+     After color-cast correction and contrast enhancement, the edges and contours of target
+objects in the restored images are clearer and the background noise is reduced. Under these
+conditions, FastSAM still maintains relatively stable segmentation output at high confidence
+thresholds. This result shows that improved image quality helps raise the confidence scores
+of the model’s outputs and reduces the model’s uncertainty when segmenting underwater
+images.
+     Comparing Tables 5-12 and 5-13, at a threshold of 0.8, 267 images (24.0% of the total)
+in which no target at all could be detected in the original image have at least one detected
+target after restoration (+24.0%), while 54 images lose all their detections after restoration
+(−4.9%). This indicates that image restoration has an overall positive effect on detection
+capability, although in a small number of scenes detection capability still decreases after
+restoration, reflecting the limitations of the restoration model in certain scenes.
+
+Table 5-12: Number of images with zero detections before restoration but at least one detec-
+tion after restoration
+
+                      Images with 0 detections in the original
+     Confidence                                                Proportion of all images
+                        and > 0 detections after restoration
+          0.6                           137                             12.3%
+          0.7                           247                             22.2%
+          0.8                           267                             24.0%
+
+
+
+
+                                              64
+Table 5-13: Number of images with zero detections after restoration but at least one detection
+before restoration
+
+                   Images with 0 detections after restoration
+     Confidence                                               Proportion of all images
+                      and > 0 detections in the original
+          0.6                          37                                  3.3%
+          0.7                          44                                  4.0%
+          0.8                          54                                  4.9%
+
+
+5.9.5.3   mAP Analysis
+
+As shown in Table 5-14, the mAP50 of the restored images is 0.0666, higher than the 0.0347
+of the original images (an improvement of about +0.0319), and mAP50-95 also rises from
+0.0119 to 0.0194 (an improvement of about +0.0075).
+
+                    Table 5-14: mAP before and after image restoration
+
+                               Original images    Images restored
+                Metric                                                  Change
+                             (before restoration)    by DWD
+                mAP50              0.0347               0.0666         +0.0319
+                mAP50-95           0.0119               0.0194         +0.0075
+
+
+     This experiment adopts a class-agnostic, zero-shot evaluation framework on the DUO
+dataset. The ground truth of DUO labels only four classes of targets (sea cucumber, sea
+urchin, scallop, and starfish), whereas FastSAM under zero-shot conditions detects every
+object with a distinct structure in the image, including objects of unlabeled classes.
+    Within this framework, the increase in mAP for the restored images means that the
+model is more likely to produce high-confidence masks near the ground-truth labeled re-
+gions, thereby increasing the IoU overlap with the bounding boxes.
+     The FastSAM detection results are shown in Figure 5-25, where the left column shows
+the original image with the ground-truth annotations, the middle column shows the FastSAM
+results on the original image, and the right column shows the FastSAM results on the restored
+image. Compared with the original images, the restored images produce denser and more
+concentrated segments in the target regions, whereas the segmentation of the original images
+in the same regions is relatively sparse or missing. This difference is presumably because the
+poor visibility of the original images limits the model’s ability to extract the visual features
+of the targets, whereas the improved contrast and contour clarity of the restored images ease
+feature extraction, allowing some targets that were previously hard to detect to be recognized
+effectively.
+
+
+
+
+                                              65
+Figure 5-25: FastSAM detection results before and after restoration (left: ground truth; mid-
+dle: original image; right: restored image)
+
+
+
+
+                                             66
+5.10     Trend Analysis and Discussion of Fish Measurement Results
+
+The system was validated on four fish in a single image, each with a known fork length of
+approximately 24 cm. The pixel coordinates of the head and tail of each fish were marked au-
+tomatically by the computer in the left and right images, and the fork lengths were computed.
+The fish are numbered as shown in Figure 5-26, and the results are listed in Table 5-15.
+
+
+
+
+              Figure 5-26: Numbering of the fish used for fork length measurement
+
+
+                   Table 5-15: Stereo vision measurement results for four fish
+
+                                                                         Error relative to
+       Fish ID Zhead (cm)      Ztail (cm) ∆Z (cm)    Fork length (cm)
+                                                                         reference value
+         #1          89.0        74.3      −14.7           23.60             −1.7%
+         #2          84.6        93.9      +9.3            22.78             −5.1%
+         #3          76.6        85.0      +8.4            22.93             −4.5%
+         #4          89.5        75.5      −14.0           24.97             +4.0%
+
+
+     Table 5-15 shows that the measured lengths of the four fish range from 22.78 to
+24.97 cm, with errors of about −5.1% to +4.0% relative to the reference fork length of
+24 cm and a mean absolute error (MAE) of about 0.92 cm, indicating that the system
+achieves reasonable measurement accuracy.
+      To verify the error of the model with respect to the reference fish length provided by
+the farmer for the net cage, the validation sample was expanded to 50 randomly sampled
+fish, improving the representativeness and credibility of the statistical analysis and meeting
+the practical need to observe a population of samples. The experiment used a population-
+level estimated fork length of 24.0 cm, provided by the cooperating farmer on the basis of
+the number of culture days of the batch and sampling experience, as the reference (detailed
+individual measurements of the 50 fish are given in Appendix A).
+     After automatic detection and triangulation by the system, the predicted fork lengths of
+the 50 fish ranged from 21.59 cm to 31.01 cm, with a mean predicted fork length of 25.87 cm.
+In terms of overall error, the mean error of the system was 1.9 cm and the mean percentage
+error was 7.9%.
+
+
+                                               67
+      Compared with the small-sample test of four fish in a single image, the error range
+obtained with the larger sample reflects the complexity of the underwater optical environ-
+ment more realistically. In actual net cages, fish adopt diverse swimming postures, appear
+at different distances, and are subject to unpredictable partial occlusion, all of which affect
+feature-point matching and depth conversion in stereo vision. The main sources of mea-
+surement error include manual annotation errors in the marked points, automatic annotation
+errors, and the fact that the camera parameters are estimates rather than precisely calibrated
+values. Future improvements include introducing complete intrinsic camera calibration and
+epipolar rectification to further improve measurement accuracy.
+
+
+5.11    Fish Weight Estimation and Regression Model Based on a Local
+        Database
+
+After the fork length (L) is obtained, the system must further convert it into body weight
+(W ) to provide the decision indicator of greatest commercial value to farmers. In fisheries
+biology, the relationship between fork length and body weight of fish usually follows an
+allometric growth model [36], expressed as a power function in Eq. (49):
+
+                                          W = a · Lb                                      (49)
+
+where W is the body weight of the fish (g), L is the fork length (cm), a is the condition
+factor, which reflects the growth environment and nutritional status of the fish, and b is the
+allometric growth exponent, which reflects the growth characteristics of the body shape.
+     Previous studies have mostly relied on existing historical parameters for estimation.
+However, the growth parameters of fish vary markedly with the culture site, water quality,
+and feeding strategy. To build the most accurate weight prediction model possible, this
+thesis performed a regression analysis on 1,346 records from a fork length–weight database
+of locally net-cage-farmed golden pompano provided by the Department of Aquaculture,
+National Taiwan Ocean University.
+     Taking the natural logarithm of both sides of Eq. (49) converts it into a linear equation:
+
+                                  ln(W ) = ln(a) + b · ln(L)                              (50)
+
+
+     Least-squares linear regression on this dataset yields the values of a and b that best fit
+the growth characteristics of local golden pompano. Substituting the sample data into the
+log-linear regression model of Eq. (50) gives the regression coefficients: condition factor
+a = 0.1246 and allometric growth exponent b = 2.5727. The resulting fork length–weight
+
+
+
+                                              68
+conversion formula for golden pompano is
+
+                                    W = 0.1246 · L2.5727                                  (51)
+
+
+     The coefficient of determination (R2 ) of the regression model is 0.9438. The scatter plot
+and fitted curve are shown in Figure 5-27.
+
+
+
+
+        Figure 5-27: Scatter plot and fitted curve of fork length versus body weight
+
+
+
+5.12    Stereo-Vision-Based Weight Measurement Results and Error
+        Analysis
+
+After establishing the fork length–weight conversion formula for golden pompano, this thesis
+substituted the fork lengths measured by stereo vision into the regression model to evaluate
+the accuracy of the system’s weight predictions.
+     In this validation experiment, the “actual weight” reference for the four test samples
+(400 g) is the estimated average weight of the batch provided by the cooperating farmer
+on the basis of the number of culture days and routine sampling experience, not the absolute
+weight of each individual fish after capture. The differences between the system’s predictions
+and the farmer’s estimated weight are summarized in Table 5-16.
+     In the demonstration data of Table 5-16, the predicted weights of samples #2 and #3
+(387.32 g and 393.92 g) are close to the farmer’s batch estimate of 400 g, whereas the pre-
+dicted weight of sample #4 reaches 490.50 g.
+      Because the actual physical weight of each individual fish could not be obtained in
+this experiment, the individual weights measured by the system range from 387 g to 490 g,
+distributed around the population average weight estimated by the farmer (400 g).
+
+                                              69
+ Table 5-16: Stereo-vision-based weight prediction for golden pompano and error analysis
+
+                 Fork length by   Predicted Farmer’s estimated
+   Sample                                                      Error (g)            Error (%)
+               stereo vision (cm) weight (g)    weight (g)
+       #1           23.60            424.22              400             +24.22     +6.05%
+       #2           22.78            387.32              400             −12.68     −3.17%
+       #3           22.93            393.92              400             −6.08      −1.52%
+       #4           24.97            490.50              400             +90.50     +22.62%
+
+
+      In the experiment with 50 samples, the mean predicted weight was 545.85 g, and the
+estimated weights ranged from 337.54 g to 856.61 g. The mean absolute error (MAE) of the
+weight predictions was 154.52 g. Weight errors tend to be amplified relative to length er-
+rors, mainly because of the allometric growth characteristic, i.e., the power-law relationship
+between fork length and body weight (W = a · Lb ). Owing to this exponential amplification,
+small pixel offsets in length estimation or projection errors caused by fish posture produce
+larger numerical fluctuations when converted to weight. Although individual-level weight
+predictions contain a certain amount of error, the averaging effect of the 50-fish sample still
+allows the system to depict effectively the overall growth and size distribution trends of the
+stock. This non-contact multimodal measurement architecture avoids the stress responses
+and reduced immunity caused by traditional random manual netting, realizing the advantage
+of disturbance-free population monitoring in smart aquaculture.
+
+
+5.13        Validation in a Controlled Environment
+
+In the fork length validation experiment of Section 5.10, the “reference length” of the test
+samples was a population-level estimate (about 24 cm) provided by the farmer on the basis of
+the number of culture days of the batch and sampling experience, rather than a true measure-
+ment. Although this design reflects the practical difficulty of obtaining accurate individual
+fork lengths at real aquaculture sites, it also leaves some ambiguity in the interpretation of the
+measurement error: the error cannot be clearly attributed either to the system’s measurement
+error or to the natural variation in fork length among individuals in the population.
+     To strengthen the validation of the system’s accuracy, this section designs an additional
+validation experiment in a controlled environment that measures a single fish. A fish model
+with a known fork length serves as the standard sample, and the estimate of the stereo vision
+system is compared directly with its true fork length, providing an independent error assess-
+ment unaffected by the uncertainty of population-level estimates. The actual length of the
+fish model is shown in Figure 5-28.
+
+
+
+
+                                               70
+                     Figure 5-28: Actual fork length of the fish model
+
+
+5.13.1   Experimental Design and Sample Description
+
+In this experiment, a fish model was placed in a transparent glass tank and photographed
+synchronously by the stereo camera while stationary. Immediately afterward, the fork length
+of the fish was measured with a physical ruler, giving a length of 17.5 cm. The imaging
+setup is shown in Figure 5-29. In both the left and right images, the keypoints at the tip of
+the snout and at the notch of the caudal fin fork can be identified clearly. Compared with the
+real net-cage site in Penghu, the controlled tank environment offers more stable lighting and
+less background interference, which helps exclude the influence of environmental factors on
+the measurement results.
+
+
+
+
+                  Figure 5-29: Test environment for the fish model sample
+
+
+     This sample differs clearly from the four test fish in Section 5.10 in the following two
+respects.
+
+(1) Different fork length. The four fish in Section 5.10 have an estimated fork length of
+    about 24 cm, whereas the true fork length of this sample is 17.5 cm. Being smaller, it
+    provides data on the system’s measurement performance for a different fork length.
+
+
+                                             71
+(2) Shorter measurement distance. The estimated depths of the head and tail of this sam-
+    ple are 37.9 cm and 35.8 cm, respectively, averaging about 36.9 cm, far less than the
+    74–94 cm range of the four fish in Section 5.10. Because the stereo calibration regres-
+    sion of this system was fitted to checkerboard data between 50 and 120 cm, this sample
+    lies outside the calibration range and therefore additionally verifies the applicability of
+    the system at close range.
+
+
+5.13.2   Measurement Results
+
+Following the triangulation procedure described in Section 4.2.5.2, the 3D coordinates of
+the head and tail keypoints in the left and right images were recovered, and the fork length
+was computed with the 3D Euclidean distance formula. The measurements at each point are
+summarized in Table 5-17.
+
+Table 5-17: Measurement results of the fish model validation experiment in the controlled
+environment
+         Item                   Head             Tail        Difference ∆          Note
+         Pixel coordinates                                                  Manually annotated
+                           (1532.6, 369.2) (957.7, 704.1)        —
+         (left image)                                                          keypoints
+         Pixel coordinates                                                  Manually annotated
+                           (1066.4, 379.0) (464.3, 712.5)        —
+         (right image)                                                         keypoints
+         Horizontal
+                                466.2           493.4           27.2         d = xleft − xright
+         disparity d (px)
+         Depth Z (cm)           37.91           35.82           −2.09          Z = f × B/d
+                                                             ∆X = −14.93
+         3D coordinates     (14.87, −4.31,   (−0.06, 4.13,                    Recovered by
+                                                              ∆Y = 8.44
+         (X,Y, Z) (cm)          37.91)          35.82)                        triangulation
+                                                             ∆Z = −2.09
+
+
+      The results show that the system’s estimate is 17.28 cm, an absolute error of 0.22 cm
+(a percentage error of −1.3%) relative to the true measurement of 17.5 cm, the smallest
+error among all samples measured in this thesis. In terms of 3D coordinates, the depth
+difference ∆Z between the head and tail is only −2.09 cm, far smaller than the 14–15 cm
+depth difference of the samples with larger errors (#1 and #4) in Section 5.10. This indicates
+that the posture of this sample is nearly parallel to the image plane of the camera, so the depth
+component of the 3D measurement has almost no effect on the final fork length estimate.
+The measurement error therefore depends mainly on the precision of keypoint annotation
+and disparity conversion, reflecting the basic measurement capability of the system.
+      This experiment used a fish model sample to verify the accuracy of the stereo vision
+measurement system proposed in this thesis, achieving a measurement error of −1.3% under
+controlled conditions. Together with the field validation results of Section 5.10, it shows
+that the system maintains reasonable measurement accuracy across different distances, fork
+
+
+                                                  72
+lengths, and environmental conditions.
+
+
+
+
+                                         73
+                                       
