@@ -1,0 +1,16 @@
+{
+  "n": 50,
+  "replayed_mean_length_cm": 25.877481340975155,
+  "replayed_mean_weight_g": 546.0787502102013,
+  "replay_mae_length_cm": 0.022999975497830574,
+  "replay_mae_weight_g": 0.6132199626153226,
+  "archive_mean_length_cm": 25.875999999999998,
+  "archive_mean_weight_g": 545.846,
+  "signed_length_bias_vs_batch_cm": 1.8759999999999977,
+  "absolute_length_difference_vs_batch_cm": 2.38,
+  "absolute_weight_difference_vs_batch_g": 154.518,
+  "offset_included_mean_length_cm": 32.186467740796985,
+  "offset_included_mean_weight_g": 969.0100106654677,
+  "model_replay_cm": 17.277678470577893,
+  "model_offset_cm": 18.325267836929147
+}

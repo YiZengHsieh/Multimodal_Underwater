@@ -1,0 +1,37 @@
+CALIBRATION
+                  mean        max
+model                           
+free_offset  5.633435  12.415146
+zero_offset  4.418647  13.616092 
+FISH
+ {
+  "n": 50,
+  "replayed_mean_length_cm": 25.877481340975155,
+  "replayed_mean_weight_g": 546.0787502102013,
+  "replay_mae_length_cm": 0.022999975497830574,
+  "replay_mae_weight_g": 0.6132199626153226,
+  "archive_mean_length_cm": 25.875999999999998,
+  "archive_mean_weight_g": 545.846,
+  "signed_length_bias_vs_batch_cm": 1.8759999999999977,
+  "absolute_length_difference_vs_batch_cm": 2.38,
+  "absolute_weight_difference_vs_batch_g": 154.518,
+  "offset_included_mean_length_cm": 32.186467740796985,
+  "offset_included_mean_weight_g": 969.0100106654677,
+  "model_replay_cm": 17.277678470577893,
+  "model_offset_cm": 18.325267836929147
+} 
+NOISE
+  sigma_px  trials  length_rmse_cm  length_abs_p95_cm  weight_relative_rmse_pct  weight_relative_abs_p95_pct
+      0.5  100000        0.294262           0.623353                  2.862836                     6.035769
+      1.0  100000        0.588751           1.249805                  5.785176                    12.148740
+      2.0  100000        1.210291           2.533017                 12.311110                    25.020562
+      4.0  100000        2.605262           5.351203                 29.718503                    59.441381 
+IMAGE
+                psnr_rgb_db  ssim_luminance  gradient_mae  gradient_correlation
+method                                                                        
+raw              15.720071        0.739874      0.039200              0.903054
+gray_world       16.290561        0.721012      0.041815              0.905289
+DWD_c_CFG_1      20.746615        0.898082      0.026463              0.892894
+DWD_c_CFG_1.5    22.546614        0.919036      0.021707              0.898491
+DWD_c_CFG_2      21.851321        0.919397      0.021439              0.893901
+DWD_c_CFG_2.5    21.886973        0.917897      0.021676              0.890585
